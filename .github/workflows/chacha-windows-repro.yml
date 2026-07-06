@@ -1,0 +1,60 @@
+name: XChaCha20 SIMD Windows repro
+
+# Reproduce (or refute) the reported XChaCha20 SIMD keystream bug on a real
+# Windows x64 runner. Builds Odin from source with the bundled LLVM, then runs
+# the official RFC crypto vectors across all implementations plus a
+# cross-implementation differential test that fails if Portable, Simd128 and
+# Simd256 disagree.
+
+on:
+  push:
+    branches:
+      - claude/bug-hunt-23i60b
+  workflow_dispatch:
+
+jobs:
+  windows_repro:
+    name: Windows XChaCha20 differential
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Build Odin
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          ./build.bat 1 1
+
+      - name: Odin version / report
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          odin version
+          odin report
+
+      - name: Official crypto vectors (all implementations)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          odin test tests/core/crypto -define:ODIN_TEST_FANCY=false -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
+
+      - name: XChaCha20 differential (debug)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          odin run tests/bughunt
+
+      - name: XChaCha20 differential (-o:speed)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          odin run tests/bughunt -o:speed
+
+      - name: XChaCha20 differential (-o:aggressive -microarch:native)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          odin run tests/bughunt -o:aggressive -microarch:native
